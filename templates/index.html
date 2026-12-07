@@ -589,7 +589,9 @@
             .filters.collapsed .btn-export { display: none; }
             .filters.collapsed .btn-search { flex: 1 1 100%; }
             .container { padding: 16px 12px 28px; }
-            .detail-grid { grid-template-columns: 1fr; }
+            /* Detay alanlari tek kolonda 8 satir yigin yapiyordu; ikisi yan
+               yana sigiyor, tam genislik alanlar (icerik/baglam) alt satira. */
+            .detail-grid { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
             .filters { padding: 12px; gap: 10px; margin-bottom: 12px; align-items: stretch; }
             /* Satir ici flex degerleri medya sorgusunu ezdigi icin !important. */
             .filter-group { flex: 1 1 100% !important; min-width: 0; }
@@ -635,7 +637,7 @@
             /* Kapali ozet paneli ekranin saginda bekliyor ve telefonda sayfayi
                yatay kaydirilabilir yapiyordu; kapaliyken hic render edilmesin. */
             .digest-panel:not(.open) { display: none; }
-            .ctx-list { max-height: none; }
+
             .ctx-row { grid-template-columns: 46px minmax(0, 1fr); gap: 8px; padding: 8px; }
         }
         @media (max-width: 480px) {
@@ -720,7 +722,10 @@
         /* Baglam penceresinin mobil olculeri. Bu blok ctx kurallarindan SONRA
            durmak zorunda: esit ozgullukte dosya sirasi kazaniyor. */
         @media (max-width: 768px) {
-            .ctx-list { max-height: none; }
+            /* Baglam penceresi telefonda sinirsiz uzuyordu: 30 satirlik bir
+               sohbette modal kilometrelerce asagi gidiyordu. Yukseklik
+               ~%40 ekranla sinirli, liste kendi icinde kayar. */
+            .ctx-list { max-height: min(42vh, 340px); overscroll-behavior: contain; }
             .ctx-row { grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 8px; }
             .ctx-quote { flex-wrap: wrap; }
             .ctx-quote-text { white-space: normal; }
