@@ -17,6 +17,11 @@
             min-height: 100vh;
         }
 
+        /* Ozet paneli kapaliyken ekranin saginda bekliyor ve sayfayi yatay
+           kaydirilabilir yapiyordu. clip, kaydirma kabi olusturmadan
+           (sticky'yi bozmadan) bu tasmayi keser. */
+        html { overflow-x: clip; }
+
         /* ---- Layout ---- */
         .container { max-width: 1620px; margin: 0 auto; padding: 28px 28px 40px 44px; }
 
@@ -44,7 +49,10 @@
             content: ''; width: 6px; height: 6px;
             background: var(--accent); border-radius: 50%;
         }
-        .header-right { display: flex; align-items: center; gap: 24px; }
+        .header-right { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; justify-content: flex-end; }
+        /* Navigasyon tek satir kalir; yer daralinca kendi icinde kayar ya da
+           alt satira iner, tasip sayfayi kaydirmaz. */
+        .nav-row { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
         .stat { text-align: right; }
         .stat-value {
             font-family: var(--font-mono); font-size: 26px; font-weight: 600;
@@ -239,10 +247,17 @@
         .digest-panel {
             position: fixed; inset: 0 0 0 auto; width: 580px; max-width: 92vw;
             background: var(--surface); border-left: 1px solid var(--line);
-            transform: translateX(102%); transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
             z-index: 70; display: flex; flex-direction: column; box-shadow: -24px 0 60px rgba(0,0,0,0.35);
         }
-        .digest-panel.open { transform: translateX(0); }
+        /* Ekranin saginda bekleyen panel sayfayi yatay kaydirilabilir
+           yapiyordu: kapaliyken hic render edilmiyor, acilirken kisa bir
+           kayma animasyonu aliyor. */
+        .digest-panel:not(.open) { display: none; }
+        .digest-panel.open { animation: panel-in 0.18s ease-out; }
+        @keyframes panel-in {
+            from { transform: translateX(28px); opacity: 0.35; }
+            to   { transform: translateX(0); opacity: 1; }
+        }
         .digest-head {
             display: flex; align-items: center; gap: 10px; padding: 16px 18px;
             border-bottom: 1px solid var(--line);
@@ -352,12 +367,36 @@
             .inspector-inner { width: 330px; }
         }
         @media (max-width: 860px) {
-            .workspace { flex-direction: column; }
             .inspector { display: none; width: 100%; border-left: 0; }
-            .workspace.open .inspector {
-                display: block; width: 100%;
-                border-top: 1px solid var(--line);
+            /* Ust bar 800px'te sigmiyordu: baslik alt alta iner, navigasyon
+               tek sirada kayar. */
+            .header { flex-direction: column; align-items: flex-start; gap: 14px; }
+            .header-right { width: 100%; flex-wrap: wrap; gap: 10px; }
+            .header-right .stat {
+                flex: 1 1 100%; display: flex; align-items: baseline;
+                gap: 8px; text-align: left;
             }
+            .header-right .stat-value { font-size: 20px; }
+            .nav-row {
+                width: 100%; flex-wrap: nowrap; overflow-x: auto;
+                gap: 6px; padding-bottom: 2px; scrollbar-width: none;
+            }
+            .nav-row::-webkit-scrollbar { display: none; }
+            .nav-row .btn-logout { flex: 0 0 auto; }
+            /* Profil akisin altina dusuyordu: telefonda acilinca listenin
+               USTUNE gelir, tek kolon kart olarak kendi icinde kaymaz. */
+            .workspace.open .inspector {
+                display: block; width: 100%; order: -1;
+                position: static; margin-bottom: 12px;
+                border: 1px solid var(--line); border-radius: var(--radius);
+                background: var(--ink-1);
+                max-height: 52vh; overflow-y: auto;
+            }
+            .workspace.open .inspector .inspector-head {
+                position: sticky; top: 0; z-index: 2;
+                background: var(--ink-1); border-bottom: 1px solid var(--line);
+            }
+            .workspace.open .inspector .inspector-body { overflow: visible; padding: 14px 14px 18px; }
             .inspector-inner { width: 100%; }
         }
 
@@ -416,6 +455,15 @@
             gap: 12px;
             position: sticky;
             top: 16px;
+        }
+
+        /* Tablet ve altinda kabuk tek kolon: ray alta iner, akis tam genislik
+           alir. Bu blok .shell/.rail tanimlarindan SONRA durmak zorunda,
+           yoksa ayni ozgullukte dosya sirasi temel kurali kazandirir. */
+        @media (max-width: 860px) {
+            .shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+            .workspace { order: 1; flex-direction: column; }
+            .rail { order: 2; position: static; }
         }
         .rail-panel {
             background: var(--ink-1); padding: 14px 14px 0; min-width: 0;
@@ -510,21 +558,52 @@
         }
         /* Telefonda okunabilir duzen: govde dolgusu kuculur, tablo dort
            kolonla sikismak yerine iki kolona iner ve mesaj metni kirpilmaz. */
+        /* Masaustunde gorunmez: filtre karti zaten acik. */
+        .filters-toggle { display: none; }
         @media (max-width: 768px) {
+            /* Telefonda filtre karti dort girdiyle ekranin yarisini yiyordu.
+               Varsayilan durum: yalniz arama kutusu + Filtreler dugmesi. */
+            .filters-toggle {
+                display: inline-flex; align-items: center; gap: 6px;
+                height: 32px; padding: 0 12px; margin-bottom: 8px;
+                background: none; border: 1px solid var(--line);
+                border-radius: var(--radius-sm); color: var(--text-2);
+                font-family: var(--font-ui); font-size: 12px; cursor: pointer;
+            }
+            .filters-toggle::after {
+                content: '▾'; font-size: 10px; color: var(--text-3);
+                transition: transform 0.15s;
+            }
+            .filters-toggle[aria-expanded="true"]::after { transform: rotate(180deg); }
+            .filters.collapsed {
+                display: grid; grid-template-columns: minmax(0, 1fr) auto;
+                gap: 8px; padding: 10px;
+            }
+            .filters.collapsed .filter-group:first-child { grid-column: 1 / -1; }
+            .filters.collapsed .filter-group ~ .filter-group { display: none; }
+            .filters.collapsed .filter-actions {
+                grid-column: 1 / -1; width: 100%; margin: 0;
+                flex-wrap: nowrap; gap: 8px;
+            }
+            .filters.collapsed .deleted-toggle,
+            .filters.collapsed .btn-export { display: none; }
+            .filters.collapsed .btn-search { flex: 1 1 100%; }
             .container { padding: 16px 12px 28px; }
-            /* Kabuk masaustunde 304px ray + akis; telefonda tek kolon.
-               Ray asagi iner, akis once gelir: panel mesaj okumak icin. */
-            .shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-            .workspace { order: 1; }
-            .rail { order: 2; position: static; }
-            .header { flex-direction: column; align-items: flex-start; gap: 14px; }
-            .header-right { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
             .detail-grid { grid-template-columns: 1fr; }
-            .filters { padding: 10px; gap: 8px; margin-bottom: 12px; }
+            .filters { padding: 12px; gap: 10px; margin-bottom: 12px; align-items: stretch; }
             /* Satir ici flex degerleri medya sorgusunu ezdigi icin !important. */
             .filter-group { flex: 1 1 100% !important; min-width: 0; }
-            .filter-actions { width: 100%; flex-wrap: wrap; gap: 8px; }
-            .btn-search, .btn-export { flex: 1 1 40%; }
+            .filter-group input { height: 38px; }
+            /* Aksiyon satiri 34px yukseklige sabitliydi; icindekiler sarmaya
+               baslayinca tablo basliginin ustune tasiyordu. */
+            .filter-actions {
+                height: auto; width: 100%; margin-left: 0;
+                flex-wrap: wrap; gap: 8px;
+            }
+            .filter-actions .deleted-toggle { flex: 1 1 100%; height: 36px; justify-content: center; }
+            .filter-actions .btn-search, .filter-actions .btn-export {
+                flex: 1 1 0; height: 38px;
+            }
             .col-time, .col-group { display: none; }
             /* Sabit duzen + 100% genislik: kolonlar icerigin min-content
                genisligine gore tabloyu sismesin (telefonda yatay kaydirma
@@ -560,12 +639,14 @@
             .ctx-row { grid-template-columns: 46px minmax(0, 1fr); gap: 8px; padding: 8px; }
         }
         @media (max-width: 480px) {
-            .header-right { justify-content: flex-start; gap: 8px; }
-            .stat { text-align: left; }
-            .stat-value { font-size: 20px; }
             .btn-logout { padding: 5px 10px; font-size: 11px; }
+            /* 28px marka yazisi 360px'lik ekranda basligi tasiriyordu. */
+            .header-left { gap: 10px; flex-wrap: wrap; }
+            .brand-name { font-size: 20px; }
+            .brand-mark { height: 40px; }
+            .link-state { font-size: 10px; padding: 3px 7px; }
             .payload-box { max-height: 40vh; }
-            .btn-search, .btn-export { flex: 1 1 100%; }
+            .cell-sender-id { display: none; }
             .ctx-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
             .ctx-time { padding-top: 0; }
         }
@@ -684,10 +765,12 @@
                     <div class="stat-value" id="total-count">0</div>
                     <div class="stat-label">Total Records</div>
                 </div>
-                <button id="digest-btn" class="btn-logout" style="border-color: var(--accent); color: var(--accent); background: transparent; cursor: pointer; font: inherit;">Özet</button>
-                <a href="/dashboard" class="btn-logout">Dashboard</a>
-                <a href="/admin" class="btn-logout" style="margin-right: -8px;">Auth Logs</a>
-                <a href="/logout" class="btn-logout">Logout</a>
+                <div class="nav-row">
+                    <button id="digest-btn" class="btn-logout" style="border-color: var(--accent); color: var(--accent); background: transparent; cursor: pointer; font: inherit;">Özet</button>
+                    <a href="/dashboard" class="btn-logout">Dashboard</a>
+                    <a href="/admin" class="btn-logout">Auth Logs</a>
+                    <a href="/logout" class="btn-logout">Logout</a>
+                </div>
             </div>
         </header>
 
@@ -738,6 +821,7 @@
         <div class="workspace" id="workspace">
         <div class="stream">
 
+        <button class="filters-toggle" id="filters-toggle" type="button" aria-expanded="false">Filtreler</button>
         <div class="filters">
             <div class="filter-group" style="flex:2">
                 <label>Search Messages</label>
@@ -1127,6 +1211,11 @@
         function openInspector(title) {
             $('inspector-title').textContent = title;
             $('workspace').classList.add('open');
+            // Telefonda profil akisin ustune cikar; sayfa asagida kalirsa
+            // kullanici acildigini gormuyor. Ustune kaydir.
+            if (window.matchMedia('(max-width: 860px)').matches) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
         }
 
         function closeInspector() {
@@ -1248,6 +1337,26 @@
             const btn = e.target.closest('#dossier-btn');
             if (btn) await runDossier(btn);
         });
+
+        // Telefonda filtre karti kapali baslar: dort girdi ekranin yarisini
+        // aliyordu. "Filtreler" dugmesi karti acar/kapatir; masaustunde
+        // dugme gorunmez ve kart hep acik kalir.
+        const filtersEl = document.querySelector('.filters');
+        const narrowMQ = window.matchMedia('(max-width: 768px)');
+        const filtersToggle = $('filters-toggle');
+
+        function syncFilters() {
+            filtersEl.classList.toggle('collapsed', narrowMQ.matches);
+            filtersToggle.setAttribute('aria-expanded', String(!narrowMQ.matches));
+        }
+
+        filtersToggle.addEventListener('click', () => {
+            const expanded = !filtersEl.classList.toggle('collapsed');
+            filtersToggle.setAttribute('aria-expanded', String(expanded));
+        });
+
+        syncFilters();
+        narrowMQ.addEventListener('change', syncFilters);
 
         async function loadProfile(userId) {
             currentProfileId = userId;
