@@ -4,7 +4,7 @@ from datetime import UTC, timedelta
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from sqlalchemy import desc, func, select
+from sqlalchemy import and_, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import Message
@@ -61,6 +61,31 @@ def apply_filters(stmt, query=None, username=None, chat_title=None,
     return stmt
 
 
+def serialize_message(m) -> dict:
+    """Satiri API sozlesmesine cevir.
+
+    Zaman damgasi UTC + offset olarak gider: tarayici kendi saat dilimine
+    cevirir, saat kaymasi ve AM/PM karisikligi kalkar.
+    """
+    ts = m.timestamp
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=UTC)
+    return {
+        "id": m.id,
+        "message_id": m.message_id,
+        "chat_id": m.chat_id,
+        "chat_title": m.chat_title,
+        "user_id": m.user_id,
+        "username": m.username,
+        "sender_name": m.sender_name,
+        "content": m.content,
+        "timestamp": ts.isoformat(),
+        "is_deleted": bool(getattr(m, "is_deleted", False)),
+        "edited_at": (m.edited_at.replace(tzinfo=UTC).isoformat()
+                      if getattr(m, "edited_at", None) else None),
+    }
+
+
 @router.get("/api/messages")
 async def search_messages(
     request: Request,
@@ -90,23 +115,79 @@ async def search_messages(
         "total": total_count,
         "page": page,
         "page_size": page_size,
-        "results": [
-            {
-                "id": m.id,
-                "message_id": m.message_id,
-                "chat_id": m.chat_id,
-                "chat_title": m.chat_title,
-                "user_id": m.user_id,
-                "username": m.username,
-                "sender_name": m.sender_name,
-                "content": m.content,
-                # UTC + offset: tarayici kendi saat dilimine cevirir, saat
-                # kaymasi ve AM/PM karisikligi kalkar.
-                "timestamp": m.timestamp.replace(tzinfo=UTC).isoformat(),
-                "is_deleted": getattr(m, 'is_deleted', False)
-            }
-            for m in messages
-        ]
+        "results": [serialize_message(m) for m in messages],
+    }
+
+
+def _neighbour_key(m: Message, side: str):
+    """Ayni sohbette "bu satirdan once/sonra" kosulu.
+
+    Telegram message_id sohbet basina artan bir sayac; zaman damgasi ise
+    saniye hassasiyetinde ve ayni saniyede birden fazla mesaj olabiliyor.
+    Siralamayi (timestamp, message_id) ikilisiyle yapinca ayni saniyedeki
+    satirlar ne tekrar ediyor ne de atlaniyor.
+    """
+    if side == "before":
+        return or_(
+            Message.timestamp < m.timestamp,
+            and_(Message.timestamp == m.timestamp, Message.message_id < m.message_id),
+        )
+    return or_(
+        Message.timestamp > m.timestamp,
+        and_(Message.timestamp == m.timestamp, Message.message_id > m.message_id),
+    )
+
+
+@router.get("/api/messages/{row_id}/context")
+async def message_context(
+    row_id: int,
+    request: Request,
+    before: int = Query(15, ge=0, le=200),
+    after: int = Query(15, ge=0, le=200),
+    db: AsyncSession = Depends(get_db),
+):
+    """Aramada bulunan mesajin sohbet icindeki komsulari.
+
+    Arama satiri tek basina geliyordu: ne cevap verilmis, ne oncesinde ne
+    konusulmus gorunmuyordu. Bu uc nokta ayni chat_id'den hedefin oncesine
+    ve sonrasina pencere doner; hedef satir ortada isaretli gelir.
+    """
+    if not is_authenticated(request):
+        return JSONResponse(status_code=401, content={"detail": "Yetkisiz"})
+
+    target = await db.get(Message, row_id)
+    if target is None:
+        return JSONResponse(status_code=404, content={"detail": "Mesaj arsivde yok"})
+
+    older: list[Message] = []
+    if before:
+        stmt = (
+            select(Message)
+            .where(Message.chat_id == target.chat_id, _neighbour_key(target, "before"))
+            .order_by(desc(Message.timestamp), desc(Message.message_id))
+            .limit(before)
+        )
+        # En yakin komsu once gelir; ekranda eskiden yeniye dizilsin diye ters cevrilir.
+        older = list((await db.execute(stmt)).scalars().all())[::-1]
+
+    newer: list[Message] = []
+    if after:
+        stmt = (
+            select(Message)
+            .where(Message.chat_id == target.chat_id, _neighbour_key(target, "after"))
+            .order_by(Message.timestamp, Message.message_id)
+            .limit(after)
+        )
+        newer = list((await db.execute(stmt)).scalars().all())
+
+    return {
+        "target_id": target.id,
+        "chat_id": target.chat_id,
+        "chat_title": target.chat_title,
+        # Pencere dolduysa devami var demektir; arayuz "daha eski/yeni" acar.
+        "has_before": bool(before) and len(older) == before,
+        "has_after": bool(after) and len(newer) == after,
+        "results": [serialize_message(m) for m in older + [target] + newer],
     }
 
 

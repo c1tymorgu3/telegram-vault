@@ -533,6 +533,46 @@
             background: rgba(0,0,0,0.3); padding: 12px; border-radius: 4px;
             white-space: pre-wrap; font-size: 13px;
         }
+
+        /* ---- Mesaj baglami: modal icinde sohbet penceresi ----
+           Arama satiri tek basina geliyordu; hedefin oncesi/sonrasi ayni
+           sohbetten burada diziliyor, hedef satir isaretli kaliyor. */
+        .ctx-block { display: flex; flex-direction: column; gap: 8px; }
+        .ctx-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .ctx-head .detail-label { margin-bottom: 0; }
+        .ctx-list {
+            max-height: 44vh; overflow-y: auto;
+            background: var(--bg); border: 1px solid var(--border);
+        }
+        .ctx-row {
+            display: grid; grid-template-columns: 58px 1fr; gap: 10px;
+            padding: 7px 10px; border-left: 2px solid transparent; cursor: pointer;
+        }
+        .ctx-row + .ctx-row { border-top: 1px solid rgba(255,255,255,.04); }
+        .ctx-row:hover { background: rgba(255,255,255,.035); }
+        .ctx-target { border-left-color: var(--accent); background: var(--accent-dim); cursor: default; }
+        .ctx-time {
+            font-family: var(--font-mono); font-size: 11px;
+            color: var(--text-muted); padding-top: 2px;
+        }
+        .ctx-sender { font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 2px; }
+        .ctx-text {
+            font-size: 13px; line-height: 1.5; color: var(--text);
+            white-space: pre-wrap; word-break: break-word;
+        }
+        .ctx-day {
+            padding: 5px 10px; font-size: 10px; letter-spacing: .08em;
+            text-transform: uppercase; color: var(--text-muted);
+            background: rgba(255,255,255,.03);
+        }
+        .ctx-empty { padding: 14px; font-size: 12px; color: var(--text-muted); }
+        .ctx-btn {
+            display: block; width: 100%; background: none; border: 0;
+            border-bottom: 1px solid var(--border); padding: 7px;
+            font-family: var(--font-ui); font-size: 11px;
+            color: var(--text-muted); cursor: pointer;
+        }
+        .ctx-btn:hover { color: #fff; background: rgba(255,255,255,.035); }
         .digest-card h3.sec { margin-top: 10px; }
         .digest-card > h3:first-of-type { margin-top: 0; }
     </style>
@@ -888,6 +928,19 @@
             content.appendChild(el('div', 'detail-value detail-payload', m.content == null ? '' : String(m.content)));
             grid.appendChild(content);
 
+            // Baglam penceresi: ayni sohbetten hedefin oncesi/sonrasi.
+            const ctx = el('div', 'detail-item detail-full ctx-block');
+            const ctxHead = el('div', 'ctx-head');
+            ctxHead.appendChild(el('div', 'detail-label', 'Sohbet bağlamı'));
+            ctxHead.appendChild(el('div', 'detail-label', m.chat_title || 'özel sohbet'));
+            const ctxList = el('div', 'ctx-list');
+            ctxList.id = 'ctx-list';
+            ctx.appendChild(ctxHead);
+            ctx.appendChild(ctxList);
+            grid.appendChild(ctx);
+
+            void loadContext(m.id);
+
             const foot = el('div', 'detail-item detail-full detail-gap');
             const btn = el('button', 'insp-cta', 'Open sender profile');
             btn.type = 'button';
@@ -897,6 +950,84 @@
             grid.appendChild(foot);
 
             $('modal').classList.add('open');
+        }
+
+        // Baglam penceresi durumu: merkez satir + yuklenen pencere genisligi.
+        // Modal her acildiginda sifirlanir, "daha eski/yeni" buradan buyur.
+        let ctxCenter = null, ctxBefore = 15, ctxAfter = 15;
+
+        async function loadContext(rowId, before, after) {
+            const list = $('ctx-list');
+            if (!list) return;
+            const b = before === undefined ? ctxBefore : before;
+            const a = after === undefined ? ctxAfter : after;
+            list.replaceChildren(el('div', 'ctx-empty', 'Yükleniyor…'));
+            try {
+                const qs = new URLSearchParams({ before: String(b), after: String(a) });
+                const r = await fetch(`/api/messages/${encodeURIComponent(rowId)}/context?` + qs.toString());
+                const j = await r.json();
+                if (!r.ok) throw new Error(j.detail || 'Bağlam alınamadı');
+                ctxCenter = j.target_id;
+                ctxBefore = b;
+                ctxAfter = a;
+                renderContext(j);
+            } catch (err) {
+                list.replaceChildren(el('div', 'ctx-empty', err.message));
+            }
+        }
+
+        // Sunucu metni oldugu gibi gelir; her parca textContent ile yazilir.
+        function renderContext(j) {
+            const list = $('ctx-list');
+            if (!list) return;
+            const frag = document.createDocumentFragment();
+            const moreBtn = (label, act) => {
+                const b = el('button', 'ctx-btn', label);
+                b.type = 'button';
+                b.dataset.action = act;
+                return b;
+            };
+
+            if (j.has_before) frag.appendChild(moreBtn('↑ Daha eski', 'ctx-more-before'));
+
+            let lastDay = '';
+            (j.results || []).forEach(m => {
+                const day = fmtDate(m.timestamp);
+                if (day !== lastDay) {
+                    frag.appendChild(el('div', 'ctx-day', day));
+                    lastDay = day;
+                }
+                const isTarget = m.id === j.target_id;
+                const row = el('div', 'ctx-row' + (isTarget ? ' ctx-target' : ''));
+                row.appendChild(el('div', 'ctx-time', fmtTime(m.timestamp)));
+
+                const body = el('div', 'ctx-body');
+                const who = m.sender_name || (m.username ? '@' + m.username : 'bilinmeyen');
+                body.appendChild(el('div', 'ctx-sender', who
+                    + (m.is_deleted ? ' · silinmiş' : '')
+                    + (m.edited_at ? ' · düzenlenmiş' : '')));
+                body.appendChild(el('div', 'ctx-text', m.content == null ? '' : String(m.content)));
+                row.appendChild(body);
+
+                // Hedef satir tiklanmaz: zaten merkezde, tekrar yuklemek bos.
+                if (!isTarget) {
+                    row.dataset.action = 'ctx-center';
+                    row.dataset.row = String(m.id);
+                }
+                frag.appendChild(row);
+            });
+
+            if (j.has_after) frag.appendChild(moreBtn('↓ Daha yeni', 'ctx-more-after'));
+
+            list.replaceChildren(frag);
+            const target = list.querySelector('.ctx-target');
+            if (target) {
+                // scrollIntoView modalin kendi kaydirmasini da oynatiyor;
+                // sadece listenin scrollTop'unu hedefe ortalayalim.
+                const top = target.getBoundingClientRect().top
+                    - list.getBoundingClientRect().top + list.scrollTop;
+                list.scrollTop = Math.max(0, top - (list.clientHeight - target.offsetHeight) / 2);
+            }
         }
 
         function openInspector(title) {
@@ -1012,6 +1143,13 @@
                 if (act === 'modal-backdrop') { if (e.target === t) closeModal(e); return; }
                 if (act === 'modal-close') { closeModal(); return; }
                 if (act === 'open-profile') { closeModal(); loadProfile(t.dataset.uid); return; }
+                if (act === 'ctx-center') { await loadContext(Number(t.dataset.row)); return; }
+                if (act === 'ctx-more-before') {
+                    await loadContext(ctxCenter, ctxBefore + 15, ctxAfter); return;
+                }
+                if (act === 'ctx-more-after') {
+                    await loadContext(ctxCenter, ctxBefore, ctxAfter + 15); return;
+                }
             }
             const btn = e.target.closest('#dossier-btn');
             if (btn) await runDossier(btn);
