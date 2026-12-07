@@ -249,39 +249,31 @@ label {
 
 /* ---- Primitives ---- */
 
+/* Silinmis mesaj izi: rozet degil, metnin basinda sessiz bir etiket.
+   Kirmizi pill, cerceve ve nabiz animasyonu kaldirildi; okunurluk metinde. */
 .tag-del {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: var(--danger-soft);
-    border: 1px solid rgba(240, 106, 106, 0.32);
-    color: var(--danger);
-    padding: 1px 7px;
-    border-radius: 999px;
+    display: inline;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--text-4);
     font-family: var(--font-ui);
     font-size: var(--fs-1);
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    line-height: 1.7;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    line-height: inherit;
     white-space: nowrap;
 }
 
-.tag-del::before {
-    content: '';
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: currentColor;
-    flex: 0 0 auto;
-    /* One authored moment: it announces itself once, then goes quiet. */
-    animation: del-announce 2.4s ease-out 1;
+.tag-del::after {
+    content: ' ·';
+    color: var(--text-4);
 }
 
-@keyframes del-announce {
-    0%   { opacity: 0.2; transform: scale(0.6); }
-    100% { opacity: 1; transform: scale(1); }
-}
+.detail-label .tag-del { margin-left: 8px; }
+
+
 
 .empty-state {
     padding: var(--s-6) var(--s-5);

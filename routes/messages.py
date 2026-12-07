@@ -83,6 +83,29 @@ def serialize_message(m) -> dict:
         "is_deleted": bool(getattr(m, "is_deleted", False)),
         "edited_at": (m.edited_at.replace(tzinfo=UTC).isoformat()
                       if getattr(m, "edited_at", None) else None),
+        "reply_to_message_id": getattr(m, "reply_to_message_id", None),
+    }
+
+
+def _quote(m: Message, parent: Message | None) -> dict:
+    """Yanit satirinin alintiladigi mesaji pencereye sigacak kadar ozetle.
+
+    Hedef arsivde yoksa (silinmis, hic gorulmemis ya da pencere disi ve DB'de
+    kayit yok) yalnizca message_id doner; arayuz bunu "arsivde yok" diye yazar.
+    """
+    parent_ts = None
+    if parent is not None:
+        ts = parent.timestamp
+        parent_ts = (ts if ts.tzinfo else ts.replace(tzinfo=UTC)).isoformat()
+    return {
+        "message_id": m.reply_to_message_id,
+        "row_id": parent.id if parent is not None else None,
+        "in_archive": parent is not None,
+        "sender_name": parent.sender_name if parent is not None else None,
+        "username": parent.username if parent is not None else None,
+        "content": (parent.content or "")[:280] if parent is not None else None,
+        "timestamp": parent_ts,
+        "is_deleted": bool(getattr(parent, "is_deleted", False)) if parent is not None else False,
     }
 
 
@@ -180,6 +203,27 @@ async def message_context(
         )
         newer = list((await db.execute(stmt)).scalars().all())
 
+    rows = older + [target] + newer
+
+    # Alinti hedeflerini tek sorguda coz: pencere disindaki bir mesaja yanit
+    # verilmis olabilir, o yuzden hedef satirlarin chat_id'si uzerinden bakilir.
+    reply_ids = {m.reply_to_message_id for m in rows if m.reply_to_message_id}
+    parents: dict[int, Message] = {}
+    if reply_ids:
+        stmt = (
+            select(Message)
+            .where(Message.chat_id == target.chat_id,
+                   Message.message_id.in_(reply_ids))
+        )
+        parents = {m.message_id: m for m in (await db.execute(stmt)).scalars().all()}
+
+    items = []
+    for m in rows:
+        item = serialize_message(m)
+        if m.reply_to_message_id:
+            item["reply_to"] = _quote(m, parents.get(m.reply_to_message_id))
+        items.append(item)
+
     return {
         "target_id": target.id,
         "chat_id": target.chat_id,
@@ -187,7 +231,7 @@ async def message_context(
         # Pencere dolduysa devami var demektir; arayuz "daha eski/yeni" acar.
         "has_before": bool(before) and len(older) == before,
         "has_after": bool(after) and len(newer) == after,
-        "results": [serialize_message(m) for m in older + [target] + newer],
+        "results": items,
     }
 
 

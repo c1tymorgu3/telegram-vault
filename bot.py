@@ -524,6 +524,7 @@ def register(client, http):
                     sender_name=sender_name[:255],
                     content=content,
                     timestamp=timestamp,
+                    reply_to_message_id=msg.reply_to_msg_id,
                 )
                 # The chat row may exist from the startup sync; if it does not,
                 # this update is a no-op and the next sync creates it.
@@ -825,6 +826,7 @@ async def backfill_gap(client, only=None):
                         "sender_name": display_name(sender)[:255],
                         "content": msg.message,
                         "timestamp": msg.date.astimezone(timezone.utc).replace(tzinfo=None),
+                        "reply_to_message_id": msg.reply_to_msg_id,
                     })
                 chunk.extend(batch)
                 # Unlimited depth on purpose: the archive must not have holes,

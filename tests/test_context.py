@@ -146,6 +146,65 @@ def test_deleted_and_edited_flags_reach_the_client():
     _run(lambda: _seed([row]), body)
 
 
+def test_reply_link_resolves_quoted_message():
+    """Yanit satiri, alintiladigi mesajin kim oldugunu ve metnini tasimali."""
+    quoted = _msg(CHAT, 10, 0, content="satilik hesap var")
+    reply = _msg(CHAT, 11, 1, content="fiyat ne")
+    reply.reply_to_message_id = 10
+
+    async def body(session):
+        ctx = await messages_mod.message_context(
+            reply.id, _Request(), before=5, after=5, db=session
+        )
+        item = next(m for m in ctx["results"] if m["id"] == reply.id)
+        assert item["reply_to"]["message_id"] == 10
+        assert item["reply_to"]["in_archive"] is True
+        assert item["reply_to"]["row_id"] == quoted.id
+        assert item["reply_to"]["sender_name"] == "Tester"
+        assert item["reply_to"]["content"] == "satilik hesap var"
+        # Alintisiz satirda alan hic gelmemeli: arayuz "yanit" cizmesin.
+        other = next(m for m in ctx["results"] if m["id"] == quoted.id)
+        assert "reply_to" not in other
+
+    _run(lambda: _seed([quoted, reply]), body)
+
+
+def test_reply_to_message_outside_the_window_is_still_resolved():
+    """Pencere disina dusen alinti hedefi de DB'den cozulur."""
+    quoted = _msg(CHAT, 1, 0, content="eski mesaj")
+    between = _msg(CHAT, 2, 30, content="arada baska mesaj")
+    reply = _msg(CHAT, 9, 60, content="ona cevap")
+    reply.reply_to_message_id = 1
+
+    async def body(session):
+        ctx = await messages_mod.message_context(
+            reply.id, _Request(), before=1, after=0, db=session
+        )
+        # Pencere yalnizca komsuyu tasir; alinti hedefi pencere disinda.
+        assert [m["message_id"] for m in ctx["results"]] == [2, 9]
+        assert ctx["results"][1]["reply_to"]["content"] == "eski mesaj"
+        assert ctx["results"][1]["reply_to"]["in_archive"] is True
+
+    _run(lambda: _seed([quoted, between, reply]), body)
+
+
+def test_reply_to_a_message_missing_from_the_archive():
+    """Arsivde olmayan alinti: yalnizca message_id doner, uydurma metin yok."""
+    reply = _msg(CHAT, 5, 0, content="silinmis mesaja cevap")
+    reply.reply_to_message_id = 4
+
+    async def body(session):
+        ctx = await messages_mod.message_context(
+            reply.id, _Request(), before=1, after=1, db=session
+        )
+        quote = ctx["results"][0]["reply_to"]
+        assert quote["in_archive"] is False
+        assert quote["row_id"] is None and quote["content"] is None
+        assert quote["message_id"] == 4
+
+    _run(lambda: _seed([reply]), body)
+
+
 def test_auth_and_missing_rows():
     rows = [_msg(CHAT, 1, 0)]
 

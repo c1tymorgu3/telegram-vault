@@ -508,19 +508,66 @@
             .rail-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .rail-canvas { height: 110px; }
         }
+        /* Telefonda okunabilir duzen: govde dolgusu kuculur, tablo dort
+           kolonla sikismak yerine iki kolona iner ve mesaj metni kirpilmaz. */
         @media (max-width: 768px) {
-            .header { flex-direction: column; align-items: flex-start; gap: 16px; }
-            .header-right { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+            .container { padding: 16px 12px 28px; }
+            /* Kabuk masaustunde 304px ray + akis; telefonda tek kolon.
+               Ray asagi iner, akis once gelir: panel mesaj okumak icin. */
+            .shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+            .workspace { order: 1; }
+            .rail { order: 2; position: static; }
+            .header { flex-direction: column; align-items: flex-start; gap: 14px; }
+            .header-right { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
             .detail-grid { grid-template-columns: 1fr; }
+            .filters { padding: 10px; gap: 8px; margin-bottom: 12px; }
+            /* Satir ici flex degerleri medya sorgusunu ezdigi icin !important. */
+            .filter-group { flex: 1 1 100% !important; min-width: 0; }
+            .filter-actions { width: 100%; flex-wrap: wrap; gap: 8px; }
+            .btn-search, .btn-export { flex: 1 1 40%; }
             .col-time, .col-group { display: none; }
+            /* Sabit duzen + 100% genislik: kolonlar icerigin min-content
+               genisligine gore tabloyu sismesin (telefonda yatay kaydirma
+               yaratan sey buydu). Gerekirse tablo kendi icinde kayar. */
+            .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            table { table-layout: fixed; width: 100%; }
+            .col-sender { width: 40%; }
+            thead th { padding: 9px 12px; }
+            tbody td { padding: 11px 12px; }
+            .cell-content {
+                white-space: normal; overflow: visible; text-overflow: clip;
+                display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+                overflow: hidden; font-size: 13.5px;
+            }
+            .cell-group-name, .cell-sender-name { white-space: normal; }
+            .pagination { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }
+            .pagination-btns { flex: 1 1 100%; }
+            .btn-page { flex: 1 1 0; }
+
+            /* Modal telefonda kutu degil sayfa: tam yukseklik, kendi kaydirmasi. */
+            .modal-overlay { padding: 0; align-items: stretch; }
+            .modal-box {
+                max-width: none; max-height: none; width: 100%; height: 100%;
+                border: 0; border-radius: 0;
+            }
+            .modal-header { position: sticky; top: 0; z-index: 4; padding: 14px 16px; background: var(--surface); }
+            .modal-body { padding: 14px 12px 24px; }
+            .detail-item { padding: 10px 12px; }
+            /* Kapali ozet paneli ekranin saginda bekliyor ve telefonda sayfayi
+               yatay kaydirilabilir yapiyordu; kapaliyken hic render edilmesin. */
+            .digest-panel:not(.open) { display: none; }
+            .ctx-list { max-height: none; }
+            .ctx-row { grid-template-columns: 46px minmax(0, 1fr); gap: 8px; padding: 8px; }
         }
         @media (max-width: 480px) {
             .header-right { justify-content: flex-start; gap: 8px; }
             .stat { text-align: left; }
             .stat-value { font-size: 20px; }
             .btn-logout { padding: 5px 10px; font-size: 11px; }
-            .filters { gap: 8px; }
             .payload-box { max-height: 40vh; }
+            .btn-search, .btn-export { flex: 1 1 100%; }
+            .ctx-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+            .ctx-time { padding-top: 0; }
         }
         @media (prefers-reduced-motion: reduce) {
         }
@@ -566,6 +613,21 @@
             background: rgba(255,255,255,.03);
         }
         .ctx-empty { padding: 14px; font-size: 12px; color: var(--text-muted); }
+        /* Alintilanan mesaj: ince sol cizgi + soluk metin; tiklanabilirse
+           imlec isaret eder ve pencereyi o satira tasir. */
+        .ctx-quote {
+            display: flex; align-items: baseline; gap: 6px;
+            padding: 2px 0 2px 8px; margin: 3px 0 4px;
+            border-left: 2px solid var(--line-strong);
+            font-size: 11.5px; color: var(--text-3);
+            min-width: 0;
+        }
+        .ctx-quote-link { cursor: pointer; }
+        .ctx-quote-link:hover { border-left-color: var(--accent); color: var(--text-2); }
+        .ctx-quote-who { color: var(--text-2); font-weight: 600; flex: 0 0 auto; }
+        .ctx-quote-text {
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+        }
         .ctx-btn {
             display: block; width: 100%; background: none; border: 0;
             border-bottom: 1px solid var(--border); padding: 7px;
@@ -573,6 +635,19 @@
             color: var(--text-muted); cursor: pointer;
         }
         .ctx-btn:hover { color: #fff; background: rgba(255,255,255,.035); }
+
+        /* Baglam penceresinin mobil olculeri. Bu blok ctx kurallarindan SONRA
+           durmak zorunda: esit ozgullukte dosya sirasi kazaniyor. */
+        @media (max-width: 768px) {
+            .ctx-list { max-height: none; }
+            .ctx-row { grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 8px; }
+            .ctx-quote { flex-wrap: wrap; }
+            .ctx-quote-text { white-space: normal; }
+        }
+        @media (max-width: 480px) {
+            .ctx-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+            .ctx-time { padding-top: 0; }
+        }
         .digest-card h3.sec { margin-top: 10px; }
         .digest-card > h3:first-of-type { margin-top: 0; }
     </style>
@@ -888,7 +963,7 @@
             // Mesaj govdesi
             const tdContent = el('td', 'cell-content');
             if (m.is_deleted) {
-                tdContent.appendChild(el('span', 'tag-del', 'Deleted'));
+                tdContent.appendChild(el('span', 'tag-del', 'silinmiş'));
                 tdContent.appendChild(document.createElement('br'));
             }
             tdContent.appendChild(document.createTextNode(m.content == null ? '' : String(m.content)));
@@ -909,13 +984,8 @@
                 return box;
             };
 
-            // Eger silinmis mesajsa modal icinde de goster
-            if (m.is_deleted) {
-                const del = el('div', 'detail-item detail-full');
-                del.appendChild(el('span', 'tag-del', 'Deleted'));
-                grid.appendChild(del);
-            }
-
+            // Eger silinmis mesajsa isaret icerik basligina yazilir; ayri bir
+            // kutu acmak satiri bos bir rozete ceviriyordu.
             grid.appendChild(item('Date & Time', fmtDT(m.timestamp), 'mono'));
             grid.appendChild(item('Message ID', num(m.message_id), 'mono'));
             grid.appendChild(item('Group / Channel', m.chat_title || 'Private'));
@@ -924,7 +994,9 @@
             grid.appendChild(item('Username', m.username ? '@' + m.username : '—', 'accent mono'));
 
             const content = el('div', 'detail-item detail-full');
-            content.appendChild(el('div', 'detail-label', 'Message Content'));
+            const contentLabel = el('div', 'detail-label', 'Message Content');
+            if (m.is_deleted) contentLabel.appendChild(el('span', 'tag-del', 'silinmiş'));
+            content.appendChild(contentLabel);
             content.appendChild(el('div', 'detail-value detail-payload', m.content == null ? '' : String(m.content)));
             grid.appendChild(content);
 
@@ -1006,6 +1078,28 @@
                 body.appendChild(el('div', 'ctx-sender', who
                     + (m.is_deleted ? ' · silinmiş' : '')
                     + (m.edited_at ? ' · düzenlenmiş' : '')));
+
+                // Alinti satiri: kimin kimi alintiladigi metnin ustunde durur.
+                if (m.reply_to) {
+                    const q = m.reply_to;
+                    const line = el('div', 'ctx-quote');
+                    const qWho = q.in_archive
+                        ? (q.sender_name || (q.username ? '@' + q.username : 'bilinmeyen'))
+                        : 'arsivde yok';
+                    line.appendChild(el('span', 'ctx-quote-who', qWho));
+                    if (q.in_archive) {
+                        const snippet = String(q.content || '').replace(/\s+/g, ' ').trim();
+                        line.appendChild(el('span', 'ctx-quote-text', snippet.slice(0, 140) || '(medya)'));
+                        // Arsivdeki alintiya tiklamak pencereyi oraya tasir.
+                        if (q.row_id) {
+                            line.dataset.action = 'ctx-center';
+                            line.dataset.row = String(q.row_id);
+                            line.classList.add('ctx-quote-link');
+                        }
+                    }
+                    body.appendChild(line);
+                }
+
                 body.appendChild(el('div', 'ctx-text', m.content == null ? '' : String(m.content)));
                 row.appendChild(body);
 
@@ -1683,7 +1777,7 @@
                         const contentTd = r.querySelector('.cell-content');
                         if (contentTd && !contentTd.querySelector('.tag-del')) {
                             contentTd.insertBefore(document.createElement('br'), contentTd.firstChild);
-                            contentTd.insertBefore(el('span', 'tag-del', 'Deleted'), contentTd.firstChild);
+                            contentTd.insertBefore(el('span', 'tag-del', 'silinmiş'), contentTd.firstChild);
                         }
                     });
                     

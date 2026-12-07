@@ -70,6 +70,11 @@ class Message(Base):
     content: Mapped[str] = mapped_column(Text)
     timestamp: Mapped[datetime] = mapped_column(DateTime, index=True)
     is_deleted: Mapped[bool] = mapped_column(default=False)
+    # Alinti izi: mesaj baska bir mesaja yanit olarak yazildiysa hedefin
+    # message_id'si. Telegram'da message_id sohbet basina sayilir, eslesme
+    # (chat_id, reply_to_message_id) uzerinden yapilir. NULL = yanit degil;
+    # ayni deger Telegram'in bazi sohbetlerde hic doldurmadigi alanla ayni.
+    reply_to_message_id: Mapped[int] = mapped_column(BigInteger, nullable=True)
     # Duzenleme izi: satir ilk yazildiginda NULL kalir, MessageEdited
     # handler'i content ile birlikte naive UTC "simdi" yazar. NULL = hic
     # duzenlenmedi. Mevcut dosyalar icin migrations/ gerekir.

@@ -142,6 +142,18 @@ on every push.
 current schema; a fresh install gets it from `Base.metadata.create_all()` at
 startup. Run the scripts in filename order, with a backup taken first.
 
+`messages.reply_to_message_id` came late, so older rows have no quote link. The
+listener fills it from now on; to recover what Telegram still holds, run the
+scan once — it walks each chat down to your oldest archived message and only
+writes what it finds:
+
+```bash
+.venv/bin/python -m scripts.backfill_replies --dry-run   # say only
+.venv/bin/python -m scripts.backfill_replies             # write
+```
+
+It opens a copy of the session file, so the listener can keep running.
+
 ---
 
 ## Ban safety
