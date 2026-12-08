@@ -107,6 +107,20 @@ def test_archivable_event_filter():
     assert bot.archivable_event(False, None) is False
 
 
+# --- arsiv kapsami (ARCHIVE_CHAT_IDS) -------------------------------------
+def test_archivable_chat_scope(monkeypatch):
+    # Bos liste = kisit yok: tek hesap kurulumu davranisi degismez.
+    monkeypatch.setattr(bot.config, "ARCHIVE_CHAT_IDS", set())
+    assert bot.archivable_chat(-1004384814100) is True
+    assert bot.archivable_chat(123) is True
+
+    # Dolu liste = yalniz o sohbetler: ikinci hesap tek gruba daraltilir.
+    monkeypatch.setattr(bot.config, "ARCHIVE_CHAT_IDS", {-1002728819363})
+    assert bot.archivable_chat(-1002728819363) is True
+    assert bot.archivable_chat(-1004384814100) is False
+    assert bot.archivable_chat(None) is False
+
+
 # --- insert_message: (chat_id, message_id) cakismasi ----------------------
 def test_insert_message_skips_duplicate_and_keeps_session_usable(tmp_path):
     """Backfill ayni mesaji once yazmissa canli insert patlamamali.

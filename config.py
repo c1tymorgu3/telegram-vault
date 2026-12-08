@@ -71,6 +71,16 @@ PROXY = os.getenv("PROXY", "")
 # from a normal client, or set ALLOW_NEW_LOGIN=1 for a single first run only.
 ALLOW_NEW_LOGIN = os.getenv("ALLOW_NEW_LOGIN", "0") == "1"
 
+# Arsiv kapsami: virgulle ayrilmis chat_id listesi (or. "-1002728819363").
+# Bos = hesabin gordugu her sohbet arsivlenir. Dolu oldugunda yalniz bu
+# sohbetlerin mesajlari ve o sohbetlerin kayitlari yazilir; ikinci bir hesap
+# tek bir grubu arsive tasimak icin bu daraltmayla kosulur.
+ARCHIVE_CHAT_IDS = {
+    int(part)
+    for part in os.getenv("ARCHIVE_CHAT_IDS", "").replace(" ", "").split(",")
+    if part.strip().lstrip("-").isdigit()
+}
+
 # Session cookie over HTTPS only. Keep 1 in production; set 0 for local
 # http://127.0.0.1 runs, otherwise the login cookie is never sent back and the
 # dashboard loops on /login.

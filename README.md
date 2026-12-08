@@ -156,6 +156,29 @@ It opens a copy of the session file, so the listener can keep running.
 
 ---
 
+## Second account for one chat
+
+The listener archives only what its own account can see. When one group is out
+of reach, run a second `bot.py` with another session on the same database and
+narrow it down so the rest of that account stays out of the archive:
+
+```bash
+SESSION_NAME=sessions/other ARCHIVE_CHAT_IDS=-1002728819363 .venv/bin/python bot.py
+```
+
+`ARCHIVE_CHAT_IDS` is a comma-separated allowlist: messages, edits, deletions,
+the dialog sync and the startup backfill all skip everything else. Empty (the
+default) keeps the single-account behaviour. Pass the same two variables when
+you run a script against that account, otherwise `config` picks the default
+session from `.env`.
+
+The startup backfill only closes gaps in chats that already have rows, so a
+brand-new chat needs one history pull:
+
+```bash
+.venv/bin/python -m scripts.backfill_chat_history --chat-id -1002728819363
+```
+
 ## Ban safety
 
 A listener is not banned for reading. It is banned for looking like a fleet, and

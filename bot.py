@@ -397,6 +397,18 @@ def archivable_event(is_private, content):
     return (not is_private) and bool(content)
 
 
+def archivable_chat(chat_id):
+    """Arsiv kapsami: ARCHIVE_CHAT_IDS bossa her sohbet, doluysa yalniz liste.
+
+    Ikinci bir hesap panelde eksik olan tek grubu arsive tasiyacaksa bu
+    daraltmayla kosar; aksi halde o hesabin gordugu her sohbet veritabanina
+    karisirdi.
+    """
+    if not config.ARCHIVE_CHAT_IDS:
+        return True
+    return chat_id in config.ARCHIVE_CHAT_IDS
+
+
 def chunked(items, size=DELETE_BATCH_SIZE):
     """ID listesini sabit boyutlu parcalara boler.
 
@@ -481,6 +493,8 @@ def register(client, http):
         # Private chats stay out of the archive on purpose.
         msg = event.message
         if not archivable_event(event.is_private, msg.message if msg else None):
+            return
+        if not archivable_chat(event.chat_id):
             return
 
         if not remember((event.chat_id, msg.id)):
@@ -584,6 +598,8 @@ def register(client, http):
         Metni bosaltan duzenleme arsiv satirini silmez, sadece atlanir.
         """
         msg = event.message
+        if not archivable_chat(event.chat_id):
+            return
         if not archivable_event(event.is_private, msg.message if msg else None):
             if msg is not None and not event.is_private:
                 logger.debug("Edited message %s in chat %s has no text, kept as-is.",
@@ -623,6 +639,8 @@ def register(client, http):
             return
 
         chat_id = event.chat_id
+        if chat_id and not archivable_chat(chat_id):
+            return
         targets = deletion_targets(chat_id, ids)
         if not targets:
             # Eskiden chat_id yokken ID'ler TUM tabloda araniyor ve ayni
@@ -735,6 +753,8 @@ async def warm_entity_cache(client):
                 # Marked id (-100… for channels/megagroups) so it matches
                 # event.chat_id from the message handler exactly.
                 chat_id = utils.get_peer_id(entity) if entity else dialog.id
+                if not archivable_chat(chat_id):
+                    continue
                 title = dialog.title or dialog.name or f"Chat {chat_id}"
                 if dialog.is_channel and not dialog.is_group:
                     chat_type = "channel"
@@ -788,6 +808,8 @@ async def backfill_gap(client, only=None):
 
     for chat_id, title in chats:
         if only is not None and chat_id not in only:
+            continue
+        if not archivable_chat(chat_id):
             continue
         async with SessionLocal() as session:
             last = (await session.execute(
