@@ -43,19 +43,19 @@ Groq or any OpenAI-compatible endpoint.
 
 Every message, deleted ones included.
 
-<img src="static/screenshot_log.png" alt="Live archive" width="100%">
+ 
 
 Two-hour segments, reduced to a daily brief.
 
-<img src="static/screenshot_digest.png" alt="Digest" width="460">
+
 
 Sector history, self-disclosed facts and hearsay for any Telegram id.
 
-<img src="static/screenshot_dossier.png" alt="Actor dossier" width="260">
+
 
 Velocity, active senders, deletion rate.
 
-<img src="static/screenshot_dash.png" alt="Dashboard" width="100%">
+
 
 ---
 
