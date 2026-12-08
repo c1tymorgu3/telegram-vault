@@ -39,26 +39,6 @@ Groq or any OpenAI-compatible endpoint.
 
 ---
 
-## Screenshots
-
-Every message, deleted ones included.
-
- 
-
-Two-hour segments, reduced to a daily brief.
-
-
-
-Sector history, self-disclosed facts and hearsay for any Telegram id.
-
-
-
-Velocity, active senders, deletion rate.
-
-
-
----
-
 ## Installation
 
 Use Python 3.12, not 3.13 or 3.14. `pydantic-core` and `asyncpg` have no wheels
