@@ -6,7 +6,7 @@
   **LLM-assisted Telegram OSINT tool · by c1tymorgu3**
 
   [![CI](https://github.com/c1tymorgu3/telegram-vault/actions/workflows/ci.yml/badge.svg)](https://github.com/c1tymorgu3/telegram-vault/actions/workflows/ci.yml)
-  [![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
+  [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
   ![Python](https://img.shields.io/badge/Python-3.12-blue?style=flat-square&logo=python)
   ![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?style=flat-square&logo=fastapi)
   ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Async-336791?style=flat-square&logo=postgresql)
@@ -221,7 +221,7 @@ Let a cold number live normally for a week or two before attaching a userbot.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MITNC-1.0, see [LICENSE](LICENSE).
 
 ---
 
